@@ -674,7 +674,7 @@ def main():
         p_chart = st.empty()
 
     with col_right:
-        st.markdown("##### ⏱️ Alokasi Sinyal Hijau Optimalll")
+        st.markdown("##### ⏱️ Alokasi Sinyal Hijau Optimal")
         p_alloc = st.empty()
 
     st.markdown("<br>", unsafe_allow_html=True)
