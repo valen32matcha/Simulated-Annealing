@@ -542,6 +542,79 @@ def calculate_delay(state, demands):
     return round(avg_delay, 1)
 
 
+# FUNGSI GENERATE NEIGHBOR VALID (ZERO-SUM SWAP DALAM BATAS 10-60 DETIK)
+def generate_neighbor(state, min_green=10, max_green=60):
+    valid_moves = [
+        (i, j, delta)
+        for i in range(len(state))
+        for j in range(len(state))
+        if i != j
+        for delta in (2, 3, 4, 5)
+        if state[i] - delta >= min_green and state[j] + delta <= max_green
+    ]
+    neighbor = list(state)
+    if valid_moves:
+        i, j, delta = random.choice(valid_moves)
+        neighbor[i] -= delta
+        neighbor[j] += delta
+    return neighbor
+
+
+# FUNGSI BUAT GRAFIK KONVERGENSI
+def build_convergence_figure(baseline_delay, history=None):
+    fig = go.Figure()
+    if history:
+        fig.add_trace(
+            go.Scatter(
+                x=history["x"],
+                y=history["current"],
+                mode="lines",
+                name="Eksplorasi Suhu SA",
+                line=dict(color="#94a3b8", width=1.5),
+            )
+        )
+        fig.add_trace(
+            go.Scatter(
+                x=history["x"],
+                y=history["best"],
+                mode="lines",
+                name="Hasil Optimal (Best)",
+                line=dict(color="#16a34a", width=3),
+            )
+        )
+        fig.add_trace(
+            go.Scatter(
+                x=history["x"],
+                y=[baseline_delay] * len(history["x"]),
+                mode="lines",
+                name="Lampu Statis (Baseline)",
+                line=dict(color="#dc2626", width=2, dash="dash"),
+            )
+        )
+    else:
+        fig.add_trace(
+            go.Scatter(
+                x=[0],
+                y=[baseline_delay],
+                mode="lines+markers",
+                name="Lampu Statis (Baseline)",
+                line=dict(color="#dc2626", width=2, dash="dash"),
+            )
+        )
+
+    fig.update_layout(
+        height=310,
+        margin=dict(l=15, r=15, t=15, b=15),
+        xaxis_title="Iterasi (Langkah Optimasi)",
+        yaxis_title="Rata-rata Waktu Tunggu (Detik)",
+        plot_bgcolor="#ffffff",
+        paper_bgcolor="#ffffff",
+        hovermode="x unified",
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+    )
+    return fig
+
+
 # MAIN APP
 def main():
 
@@ -561,7 +634,10 @@ def main():
             unsafe_allow_html=True,
         )
     except Exception:
-        st.image("assets/Traffic_Banner.png", use_container_width=True)
+        try:
+            st.image("assets/Traffic_Banner.png", use_container_width=True)
+        except Exception:
+            pass
 
     # SIDEBAR CONTROL PANEL
     st.sidebar.markdown(
@@ -604,14 +680,17 @@ def main():
 
     st.sidebar.markdown('<div class="sidebar-tag">Landasan Teori</div>', unsafe_allow_html=True)
     with st.sidebar.expander("Landasan Teori Algoritma"):
-        st.image("assets/algorithm.png", caption="Flowchart Simulated Annealing", use_container_width=True)
+        try:
+            st.image("assets/algorithm.png", caption="Flowchart Simulated Annealing", use_container_width=True)
+        except Exception:
+            pass
         st.markdown("""
         *Simulated Annealing (SA)* mensimulasikan proses pendinginan logam untuk menemukan solusi optimal global:
 
         - **State ($S$)**: Alokasi waktu sinyal hijau 4 lajur.
         - **Cost / Fungsi Biaya ($E$)**: Rata-rata waktu tunggu kendaraan (detik).
         - **Suhu ($T$)**: Mengontrol eksploitasi vs eksplorasi untuk menghindari *local optima*.
-        - **Pendinginan (α)**: Mengontrol transisi pencarian ($P = e^{-\\Delta E / T}$).
+        - **Pendinginan ($\alpha$)**: Mengontrol transisi pencarian ($P = e^{-\Delta E / T}$).
         """)
 
     st.sidebar.markdown('<div class="sidebar-tag">Analisis Algoritma</div>', unsafe_allow_html=True)
@@ -619,47 +698,41 @@ def main():
         st.markdown("""
         **1. Kompleksitas Waktu (*Time Complexity*): $\mathcal{O}(K \cdot N)$**
         - **Total Iterasi Pendinginan ($K$)**:
-          $$K = \\left\\lceil \\frac{\\ln(T_{\\min} / T_0)}{\\ln(\\alpha)} \\right\\rceil \\times \\text{inner\\_loop}$$
-          Dengan $T_0 = 100$, $T_{\\min} = 0.5$, $\\alpha = 0.92$, dan *inner loop* = 8, algoritma mengeksekusi $\\approx 524$ iterasi.
+          $$K = \left\lceil \frac{\ln(T_{\min} / T_0)}{\ln(\alpha)} \right\rceil \times \text{inner\_loop}$$
+          Dengan $T_0 = 100$, $T_{\min} = 0.5$, $\alpha = 0.92$, dan *inner loop* = 8, jumlah langkah suhu adalah $64$, sehingga algoritma mengeksekusi **$512$ iterasi**.
         - **Evaluasi Fungsi Biaya ($N$)**: $\mathcal{O}(N)$ di mana $N = 4$ lajur persimpangan.
-        - **Total Operasi Eksekusi**: $\\approx 2.096$ operasi (eksekusi sangat instan dan *real-time*).
+        - **Total Operasi Eksekusi**: $512 \times 4 =$ **$2.048$ operasi** (eksekusi instan dan *real-time*).
 
-        ---
-
-        **2. Kompleksitas Ruang (*Space Complexity*): $\mathcal{O}(N)$**
-        - **Penggunaan Memori**: Hanya menyimpan array sinyal 4 lajur (`current_state`, `neighbor`, `best_state`).
-        - **Efisiensi Memori**: Memori berukuran konstan relatif terhadap jumlah iterasi $\mathcal{O}(1)$.
+        **2. Kompleksitas Ruang (*Space Complexity*): $\mathcal{O}(N)$ / $\mathcal{O}(K)$**
+        - **Memori State Algoritma**: $\mathcal{O}(N)$ untuk menyimpan vektor sinyal 4 lajur (`current_state`, `neighbor`, `best_state`) yang berukuran konstan terhadap jumlah iterasi.
+        - **Memori Riwayat UI**: $\mathcal{O}(K)$ untuk menyimpan histori grafik konvergensi selama simulasi.
         """)
 
-    st.sidebar.markdown('<div class="sidebar-tag">Arsitektur Hardware</div>', unsafe_allow_html=True)
-    with st.sidebar.expander("Arsitektur Sensor Dual-Angle 360°"):
+    st.sidebar.markdown('<div class="sidebar-tag">Arsitektur Input & Sensor</div>', unsafe_allow_html=True)
+    with st.sidebar.expander("Integrasi 7 Kamera Sensor per Jalur"):
         st.markdown("""
-        **Sistem Akuisisi Data 3 Sensor (Zero Blind Spot):**
+        **Pemisahan Modul (Sesuai Arsitektur Referensi):**
         
-        - **Sensor 1 (POV Depan)**: 
-          Dipasang di samping lampu lalu lintas untuk menghitung kepadatan antrean di garis henti (*stop line*).
+        - **Lapisan Sensor (Detail Perhitungan di PPT)**: 
+          Menggunakan **7 kamera statis per jalur** (1 kamera utama di samping lampu merah + 3 kamera sisi kiri + 3 kamera sisi kanan = 28 kamera untuk 4 jalur) untuk memantau antrean tanpa *blind spot*.
         
-        - **Sensor 2 & 3 (POV Samping 180° Kontinu)**: 
-          Dipasang di sisi koridor jalan dengan sudut pandang $180^\\circ$ per sensor. Dirancang **tanpa *gap* (celah kosong)** untuk memindai seluruh arus kendaraan yang mendekati persimpangan secara presisi.
-        
-        ---
-        
-        **Formula Input Demand ($D_i$):**
-        $$D_i = N_{\\text{Sensor 1}} + \\left( N_{\\text{Sensor 2}} + N_{\\text{Sensor 3}} \\right)$$
-        
-        Data $D_i$ dari ketiga sensor dievaluasi secara *real-time* oleh fungsi biaya `calculate_delay()` pada algoritma Simulated Annealing.
+        - **Lapisan Optimasi (Simulator `app.py`)**: 
+          Menerima *output* agregasi sensor berupa laju kedatangan $D_i$ (`kendaraan/menit`) pada variabel `demands` sebagai input fungsi biaya `calculate_delay()` di algoritma Simulated Annealing.
         """)
 
     # BASELINE COMPUTATION
     fixed_state = [25, 25, 25, 25]
     baseline_delay = calculate_delay(fixed_state, demands)
 
-    # SESSION STATE INITIALIZATION FOR SYNCHRONIZATION
-    if "best_state" not in st.session_state or st.session_state.get("last_scenario") != scenario:
+    # SESSION STATE INITIALIZATION & SYNC (RESET JIKA SKENARIO, DEMANDS, T0, ATAU ALPHA BERUBAH)
+    current_config = (scenario, tuple(demands), t_0, alpha)
+    if "best_state" not in st.session_state or st.session_state.get("last_config") != current_config:
         st.session_state.best_state = list(fixed_state)
         st.session_state.best_delay = baseline_delay
         st.session_state.is_optimized = False
-        st.session_state.last_scenario = scenario
+        st.session_state.history = None
+        st.session_state.last_temp = t_0
+        st.session_state.last_config = current_config
 
     # METRIC CARDS PLACEHOLDER
     p_kpis = st.empty()
@@ -699,7 +772,7 @@ def main():
                     <div class="metric-value {sa_class}">{s_delay_str}</div>
                 </div>
                 <div class="metric-card">
-                    <div class="metric-label">Efisiensi</div>
+                    <div class="metric-label">Efisiensi (RPI)</div>
                     <div class="metric-value metric-value-green">{eff_str}</div>
                 </div>
                 <div class="metric-card">
@@ -710,29 +783,6 @@ def main():
             """,
             unsafe_allow_html=True,
         )
-
-    # INITIAL CHART PLACEHOLDER
-    fig_init = go.Figure()
-    fig_init.add_trace(
-        go.Scatter(
-            x=[0],
-            y=[baseline_delay],
-            mode="lines+markers",
-            name="Lampu Statis (Baseline)",
-            line=dict(color="#dc2626", width=2, dash="dash"),
-        )
-    )
-    fig_init.update_layout(
-        height=310,
-        margin=dict(l=15, r=15, t=15, b=15),
-        xaxis_title="Iterasi (Langkah Optimasi)",
-        yaxis_title="Rata-rata Waktu Tunggu (Detik)",
-        plot_bgcolor="#ffffff",
-        paper_bgcolor="#ffffff",
-        hovermode="x unified",
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
-    )
-    p_chart.plotly_chart(fig_init, use_container_width=True, config={'displayModeBar': False})
 
     # TOMBOL EKSEKUSI
     if st.button("Jalankan Optimasi Simulated Annealing", type="primary", use_container_width=True):
@@ -751,14 +801,7 @@ def main():
             for _ in range(8):
                 step += 1
 
-                neighbor = list(current_state)
-                i, j = random.sample(range(4), 2)
-                delta = random.choice([2, 3, 4, 5])
-
-                if neighbor[i] - delta >= 10 and neighbor[j] + delta <= 60:
-                    neighbor[i] -= delta
-                    neighbor[j] += delta
-
+                neighbor = generate_neighbor(current_state)
                 neighbor_delay = calculate_delay(neighbor, demands)
                 diff = neighbor_delay - current_delay
 
@@ -778,46 +821,8 @@ def main():
             eff = round(((baseline_delay - best_delay) / baseline_delay) * 100, 1)
             render_kpis(baseline_delay, s_delay=best_delay, eff_val=eff, temp_val=T, is_running=True)
 
-            fig = go.Figure()
-            fig.add_trace(
-                go.Scatter(
-                    x=history["x"],
-                    y=history["current"],
-                    mode="lines",
-                    name="Eksplorasi Suhu SA",
-                    line=dict(color="#94a3b8", width=1.5),
-                )
-            )
-            fig.add_trace(
-                go.Scatter(
-                    x=history["x"],
-                    y=history["best"],
-                    mode="lines",
-                    name="Hasil Optimal (Best)",
-                    line=dict(color="#16a34a", width=3),
-                )
-            )
-            fig.add_trace(
-                go.Scatter(
-                    x=history["x"],
-                    y=[baseline_delay] * len(history["x"]),
-                    mode="lines",
-                    name="Lampu Statis (Baseline)",
-                    line=dict(color="#dc2626", width=2, dash="dash"),
-                )
-            )
-
-            fig.update_layout(
-                height=310,
-                margin=dict(l=15, r=15, t=15, b=15),
-                xaxis_title="Iterasi (Langkah Optimasi)",
-                yaxis_title="Rata-rata Waktu Tunggu (Detik)",
-                plot_bgcolor="#ffffff",
-                paper_bgcolor="#ffffff",
-                hovermode="x unified",
-                legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
-            )
-            p_chart.plotly_chart(fig, use_container_width=True, config={'displayModeBar': False})
+            fig = build_convergence_figure(baseline_delay, history=history)
+            p_chart.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
 
             phases = [
                 ("Lajur Utara", demands[0], best_state[0]),
@@ -842,15 +847,28 @@ def main():
 
             time.sleep(0.01)
 
-        # SIMPAN STATE TERBAIK KE SESSION STATE
+        # SIMPAN STATE & HISTORY TERBAIK KE SESSION STATE
         st.session_state.best_state = list(best_state)
         st.session_state.best_delay = best_delay
+        st.session_state.history = history
+        st.session_state.last_temp = T
         st.session_state.is_optimized = True
 
-    # RENDER METRIK & ALOKASI DARI SESSION STATE
+    # RENDER METRIK, GRAFIK, ALOKASI, & ANIMASI DARI SESSION STATE
     if st.session_state.is_optimized:
         eff_final = round(((baseline_delay - st.session_state.best_delay) / baseline_delay) * 100, 1)
-        render_kpis(baseline_delay, s_delay=st.session_state.best_delay, eff_val=eff_final, temp_val=0.5, is_running=False)
+        render_kpis(
+            baseline_delay,
+            s_delay=st.session_state.best_delay,
+            eff_val=eff_final,
+            temp_val=st.session_state.last_temp,
+            is_running=False,
+        )
+        p_chart.plotly_chart(
+            build_convergence_figure(baseline_delay, history=st.session_state.history),
+            use_container_width=True,
+            config={"displayModeBar": False},
+        )
 
         phases_final = [
             ("Lajur Utara", demands[0], st.session_state.best_state[0]),
@@ -877,6 +895,11 @@ def main():
             render_traffic_animation(st.session_state.best_state, demands)
     else:
         render_kpis(baseline_delay)
+        p_chart.plotly_chart(
+            build_convergence_figure(baseline_delay),
+            use_container_width=True,
+            config={"displayModeBar": False},
+        )
         phases_init = [
             ("Lajur Utara", demands[0], fixed_state[0]),
             ("Lajur Selatan", demands[1], fixed_state[1]),
