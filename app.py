@@ -785,6 +785,7 @@ def main():
         )
 
     # TOMBOL EKSEKUSI
+    just_optimized = False
     if st.button("Jalankan Optimasi Simulated Annealing", type="primary", use_container_width=True):
         current_state = list(fixed_state)
         current_delay = baseline_delay
@@ -822,7 +823,7 @@ def main():
             render_kpis(baseline_delay, s_delay=best_delay, eff_val=eff, temp_val=T, is_running=True)
 
             fig = build_convergence_figure(baseline_delay, history=history)
-            p_chart.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+            p_chart.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False}, key=f"sa_chart_step_{step}")
 
             phases = [
                 ("Lajur Utara", demands[0], best_state[0]),
@@ -853,43 +854,46 @@ def main():
         st.session_state.history = history
         st.session_state.last_temp = T
         st.session_state.is_optimized = True
+        just_optimized = True
 
     # RENDER METRIK, GRAFIK, ALOKASI, & ANIMASI DARI SESSION STATE
     if st.session_state.is_optimized:
-        eff_final = round(((baseline_delay - st.session_state.best_delay) / baseline_delay) * 100, 1)
-        render_kpis(
-            baseline_delay,
-            s_delay=st.session_state.best_delay,
-            eff_val=eff_final,
-            temp_val=st.session_state.last_temp,
-            is_running=False,
-        )
-        p_chart.plotly_chart(
-            build_convergence_figure(baseline_delay, history=st.session_state.history),
-            use_container_width=True,
-            config={"displayModeBar": False},
-        )
+        if not just_optimized:
+            eff_final = round(((baseline_delay - st.session_state.best_delay) / baseline_delay) * 100, 1)
+            render_kpis(
+                baseline_delay,
+                s_delay=st.session_state.best_delay,
+                eff_val=eff_final,
+                temp_val=st.session_state.last_temp,
+                is_running=False,
+            )
+            p_chart.plotly_chart(
+                build_convergence_figure(baseline_delay, history=st.session_state.history),
+                use_container_width=True,
+                config={"displayModeBar": False},
+                key="sa_chart_final",
+            )
 
-        phases_final = [
-            ("Lajur Utara", demands[0], st.session_state.best_state[0]),
-            ("Lajur Selatan", demands[1], st.session_state.best_state[1]),
-            ("Lajur Timur", demands[2], st.session_state.best_state[2]),
-            ("Lajur Barat", demands[3], st.session_state.best_state[3]),
-        ]
-        with p_alloc.container():
-            for label, dem, val in phases_final:
-                st.markdown(
-                    f"""
-                    <div class="phase-card">
-                        <div class="phase-title">
-                            <span>{label} <small style="color:#64748b; font-weight:normal;">({dem} kend/mnt)</small></span>
-                            <span class="phase-badge">{val} detik</span>
+            phases_final = [
+                ("Lajur Utara", demands[0], st.session_state.best_state[0]),
+                ("Lajur Selatan", demands[1], st.session_state.best_state[1]),
+                ("Lajur Timur", demands[2], st.session_state.best_state[2]),
+                ("Lajur Barat", demands[3], st.session_state.best_state[3]),
+            ]
+            with p_alloc.container():
+                for label, dem, val in phases_final:
+                    st.markdown(
+                        f"""
+                        <div class="phase-card">
+                            <div class="phase-title">
+                                <span>{label} <small style="color:#64748b; font-weight:normal;">({dem} kend/mnt)</small></span>
+                                <span class="phase-badge">{val} detik</span>
+                            </div>
                         </div>
-                    </div>
-                """,
-                    unsafe_allow_html=True,
-                )
-                st.progress(val / 100)
+                    """,
+                        unsafe_allow_html=True,
+                    )
+                    st.progress(val / 100)
 
         with p_anim.container():
             render_traffic_animation(st.session_state.best_state, demands)
@@ -899,6 +903,7 @@ def main():
             build_convergence_figure(baseline_delay),
             use_container_width=True,
             config={"displayModeBar": False},
+            key="sa_chart_init",
         )
         phases_init = [
             ("Lajur Utara", demands[0], fixed_state[0]),
