@@ -681,7 +681,7 @@ def main():
     st.sidebar.markdown('<div class="sidebar-tag">Landasan Teori</div>', unsafe_allow_html=True)
     with st.sidebar.expander("Landasan Teori Algoritma"):
         try:
-            st.image("assets/algorithm2.jpg", caption="Flowchart Simulated Annealing", use_container_width=True)
+            st.image("assets/algorithm2.png", caption="Flowchart Simulated Annealing", use_container_width=True)
         except Exception:
             pass
         st.markdown(r"""
