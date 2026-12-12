@@ -681,21 +681,21 @@ def main():
     st.sidebar.markdown('<div class="sidebar-tag">Landasan Teori</div>', unsafe_allow_html=True)
     with st.sidebar.expander("Landasan Teori Algoritma"):
         try:
-            st.image("assets/algorithm.png", caption="Flowchart Simulated Annealing", use_container_width=True)
+            st.image("assets/algorithm2.jpg", caption="Flowchart Simulated Annealing", use_container_width=True)
         except Exception:
             pass
-        st.markdown("""
-        *Simulated Annealing (SA)* mensimulasikan proses pendinginan logam untuk menemukan solusi optimal global:
+        st.markdown(r"""
+        *Simulated Annealing (SA)* meniru proses pendinginan logam untuk mencari durasi lampu hijau paling optimal secara global:
 
-        - **State ($S$)**: Alokasi waktu sinyal hijau 4 lajur.
-        - **Cost / Fungsi Biaya ($E$)**: Rata-rata waktu tunggu kendaraan (detik).
-        - **Suhu ($T$)**: Mengontrol eksploitasi vs eksplorasi untuk menghindari *local optima*.
-        - **Pendinginan ($\alpha$)**: Mengontrol transisi pencarian ($P = e^{-\Delta E / T}$).
+        - **State & Tetangga ($S, S_{\text{new}}, S_{\text{best}}$)**: Vektor durasi hijau 4 lajur (total $100\text{s}$, batas $10\text{–}60\text{s}$/lajur). Tetangga $S_{\text{new}}$ dibentuk lewat pertukaran $2\text{–}5\text{s}$ antar-lajur, sementara $S_{\text{best}}$ mengunci rekor terbaik.
+        - **Fungsi Biaya ($E$ & $\Delta E$)**: Rata-rata waktu tunggu kendaraan (detik). Jika $\Delta E = E_{\text{new}} - E_{\text{current}} < 0$, kombinasi baru langsung diterima.
+        - **Ekuilibrium & Metropolis**: Pada setiap tingkat suhu dilakukan **8x percobaan (*inner loop*)**. Jika solusi lebih lambat ($\Delta E \ge 0$), tetap berpeluang diterima jika $r < e^{-\Delta E / T}$ untuk keluar dari *local optima*.
+        - **Jadwal Pendinginan ($T, \alpha$)**: Suhu awal $T_0 = 100$ diturunkan bertahap ($T = T \times \alpha$, $\alpha = 0.92$) hingga mencapai $T_{\min} = 0.5$.
         """)
 
     st.sidebar.markdown('<div class="sidebar-tag">Analisis Algoritma</div>', unsafe_allow_html=True)
     with st.sidebar.expander("Kompleksitas Big-O"):
-        st.markdown("""
+        st.markdown(r"""
         **1. Kompleksitas Waktu (*Time Complexity*): $\mathcal{O}(K \cdot N)$**
         - **Total Iterasi Pendinginan ($K$)**:
           $$K = \left\lceil \frac{\ln(T_{\min} / T_0)}{\ln(\alpha)} \right\rceil \times \text{inner\_loop}$$
